@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Login</title>
+<style>
+body {
+    font-family: Arial;
+    background:#f4f6f9;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+}
+.box {
+    background:white;
+    padding:30px;
+    border-radius:10px;
+    box-shadow:0 2px 10px rgba(0,0,0,0.1);
+}
+input {
+    display:block;
+    margin:10px 0;
+    padding:10px;
+    width:220px;
+}
+button {
+    padding:10px;
+    width:100%;
+    margin-top:5px;
+    border:none;
+    color:white;
+    border-radius:5px;
+}
+.login-btn { background:#007bff; }
+.signup-btn { background:green; }
+</style>
+</head>
+<body>
+
+<div class="box">
+<h2>Cloud Storage</h2>
+
+<!-- LOGIN -->
+<form method="post" action="/login">
+<input name="username" placeholder="Username" required>
+<input name="password" type="password" placeholder="Password" required>
+<button class="login-btn">Login</button>
+</form>
+
+<hr>
+
+<!-- SIGN UP -->
+<form method="post" action="/signup">
+<input name="username" placeholder="New Username" required>
+<input name="password" type="password" placeholder="New Password" required>
+<button class="signup-btn">Sign Up</button>
+</form>
+
+</div>
+
+</body>
+</html>
