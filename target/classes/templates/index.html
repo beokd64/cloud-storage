@@ -1,105 +1,252 @@
 <!DOCTYPE html>
-<html>
+<html xmlns:th="http://www.thymeleaf.org">
 <head>
-<title>Cloud Storage</title>
+    <title>Cloud Storage</title>
 
-<style>
-body {
-    font-family: Arial;
-    margin:40px;
-    background:#f4f6f9;
-}
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 
-.box {
-    background:white;
-    padding:20px;
-    border-radius:10px;
-    box-shadow:0 2px 10px rgba(0,0,0,0.1);
-}
+    <style>
+        body {
+            font-family: 'Segoe UI';
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            color: white;
+            margin: 0;
+        }
 
-button {
-    padding:8px 12px;
-    background:#007bff;
-    color:white;
-    border:none;
-    border-radius:5px;
-    cursor:pointer;
-}
+        .container {
+            max-width: 900px;
+            margin: auto;
+            padding: 20px;
+        }
 
-.delete {
-    background:red;
-    color:white;
-    padding:5px 10px;
-    border-radius:5px;
-    text-decoration:none;
-}
+        h1 {
+            text-align: center;
+        }
 
-ul {
-    list-style:none;
-    padding:0;
-}
+        /* DROP ZONE */
+        .drop-zone {
+            border: 2px dashed #00c6ff;
+            padding: 30px;
+            text-align: center;
+            border-radius: 10px;
+            transition: 0.3s;
+            margin-bottom: 20px;
+        }
 
-li {
-    margin:20px 0;
-    padding:10px;
-    border-bottom:1px solid #ddd;
-}
+        .drop-zone.dragover {
+            background: rgba(0,198,255,0.2);
+        }
 
-a {
-    margin-right:10px;
-}
+        /* FILE LIST */
+        .file-item {
+            background: rgba(255,255,255,0.1);
+            padding: 15px;
+            margin-top: 10px;
+            border-radius: 10px;
+        }
 
-img, video {
-    display:block;
-    margin-bottom:10px;
-    border-radius:8px;
-}
-</style>
+        img { max-width: 120px; border-radius: 6px; }
+        video { max-width: 200px; border-radius: 6px; }
 
+        /* PROGRESS */
+        .progress {
+            background: #333;
+            height: 8px;
+            margin-top: 5px;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg,#00ffcc,#00c6ff);
+        }
+
+        .speed {
+            font-size: 12px;
+            color: #ccc;
+        }
+
+        /* BUTTONS */
+        .btn {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-right: 5px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .btn-download { background: #28a745; }
+        .btn-delete { background: #dc3545; }
+        .btn-rename { background: #ffc107; color:black; }
+        .btn-upload { background: #00c6ff; color:black; }
+
+        /* RENAME */
+        .rename-box { display:none; margin-top:5px; }
+
+    </style>
 </head>
 <body>
 
-<div class="box">
-<h1>Cloud Storage</h1>
+<div class="container">
 
-<!-- UPLOAD -->
-<form method="post" action="/upload" enctype="multipart/form-data">
-<input type="file" name="file" required>
-<button type="submit">Upload</button>
-</form>
+<h1><i class="fa fa-cloud"></i> Cloud Storage</h1>
+
+<!-- DROP ZONE -->
+<div class="drop-zone" id="dropZone">
+    <p><i class="fa fa-upload"></i> Drag & Drop files here</p>
+    <p>or</p>
+    <input type="file" id="fileInput" multiple>
+    <br><br>
+    <button class="btn btn-upload" onclick="uploadFiles()">
+        <i class="fa fa-upload"></i> Upload
+    </button>
+</div>
+
+<!-- Upload Queue -->
+<div id="uploadList"></div>
 
 <h2>Files</h2>
 
-<ul>
-<li th:each="f : ${files}">
+<div th:each="f : ${files}" class="file-item">
 
-    <!-- IMAGE PREVIEW -->
-    <div th:if="${#strings.endsWith(f.toLowerCase(), '.png') or 
-                 #strings.endsWith(f.toLowerCase(), '.jpg') or 
-                 #strings.endsWith(f.toLowerCase(), '.jpeg') or 
-                 #strings.endsWith(f.toLowerCase(), '.gif')}">
-        <img th:src="@{'/' + ${f}}" width="150">
-    </div>
+    <!-- Preview -->
+    <div>
+        <img th:if="${#strings.endsWith(f.toLowerCase(), '.png') 
+                  or #strings.endsWith(f.toLowerCase(), '.jpg') 
+                  or #strings.endsWith(f.toLowerCase(), '.jpeg') 
+                  or #strings.endsWith(f.toLowerCase(), '.gif')}"
+             th:src="@{'/uploads/' + ${f}}">
 
-    <!-- VIDEO PREVIEW -->
-    <div th:if="${#strings.endsWith(f.toLowerCase(), '.mp4') or 
-                 #strings.endsWith(f.toLowerCase(), '.webm')}">
-        <video width="250" controls>
-            <source th:src="@{'/' + ${f}}">
+        <video controls th:if="${#strings.endsWith(f.toLowerCase(), '.mp4') 
+                             or #strings.endsWith(f.toLowerCase(), '.webm')}">
+            <source th:src="@{'/uploads/' + ${f}}">
         </video>
     </div>
 
-    <!-- FILE NAME -->
-    <strong th:text="${f}"></strong><br>
+    <div><strong th:text="${f}"></strong></div>
 
-    <!-- ACTIONS -->
-    <a th:href="@{'/download/' + ${f}}">Download</a>
-    <a th:href="@{'/delete/' + ${f}}" class="delete">Delete</a>
+    <!-- Actions -->
+    <a th:href="@{'/download/' + ${f}}">
+        <button class="btn btn-download">
+            <i class="fa fa-download"></i>
+        </button>
+    </a>
 
-</li>
-</ul>
+    <a th:href="@{'/delete/' + ${f}}">
+        <button class="btn btn-delete">
+            <i class="fa fa-trash"></i>
+        </button>
+    </a>
+
+    <button class="btn btn-rename" onclick="toggleRename(this)">
+        <i class="fa fa-pen"></i>
+    </button>
+
+    <!-- Rename -->
+    <div class="rename-box">
+        <form method="post" action="/rename">
+            <input type="hidden" name="oldName" th:value="${f}">
+            <input type="text" name="newName" required>
+            <button type="submit">✔</button>
+        </form>
+    </div>
 
 </div>
+
+</div>
+
+<script>
+let selectedFiles = [];
+
+// Drag & Drop
+const dropZone = document.getElementById("dropZone");
+
+dropZone.addEventListener("dragover", e => {
+    e.preventDefault();
+    dropZone.classList.add("dragover");
+});
+
+dropZone.addEventListener("dragleave", () => {
+    dropZone.classList.remove("dragover");
+});
+
+dropZone.addEventListener("drop", e => {
+    e.preventDefault();
+    dropZone.classList.remove("dragover");
+    selectedFiles = [...e.dataTransfer.files];
+    renderList();
+});
+
+// File input
+document.getElementById("fileInput").addEventListener("change", e => {
+    selectedFiles = [...e.target.files];
+    renderList();
+});
+
+// Render upload list
+function renderList() {
+    const list = document.getElementById("uploadList");
+    list.innerHTML = "";
+
+    selectedFiles.forEach((file, i) => {
+        list.innerHTML += `
+            <div class="file-item">
+                ${file.name}
+                <div class="progress">
+                    <div class="progress-bar" id="bar${i}"></div>
+                </div>
+                <div id="speed${i}" class="speed">0 MB/s</div>
+            </div>`;
+    });
+}
+
+// Upload with speed
+function uploadFiles() {
+    selectedFiles.forEach((file, i) => {
+
+        const formData = new FormData();
+        formData.append("files", file);
+
+        const xhr = new XMLHttpRequest();
+        let startTime = Date.now();
+
+        xhr.upload.onprogress = e => {
+            if (e.lengthComputable) {
+
+                // progress
+                const percent = (e.loaded / e.total) * 100;
+                document.getElementById("bar"+i).style.width = percent + "%";
+
+                // speed
+                const elapsed = (Date.now() - startTime) / 1000;
+                const speed = (e.loaded / 1024 / 1024) / elapsed;
+
+                document.getElementById("speed"+i).innerText =
+                    speed.toFixed(2) + " MB/s";
+            }
+        };
+
+        xhr.onload = () => {
+            if (xhr.status === 200) location.reload();
+        };
+
+        xhr.open("POST", "/upload");
+        xhr.send(formData);
+    });
+}
+
+// Rename toggle
+function toggleRename(btn) {
+    const box = btn.nextElementSibling;
+    box.style.display = box.style.display === "block" ? "none" : "block";
+}
+</script>
 
 </body>
 </html>

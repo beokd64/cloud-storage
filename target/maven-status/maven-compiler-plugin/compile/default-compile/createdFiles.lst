@@ -1,2 +1,3 @@
 com\cloud\Application.class
 com\cloud\controller\WebController.class
+com\cloud\config\WebConfig.class

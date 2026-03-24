@@ -1,103 +1,145 @@
 package com.cloud.controller;
 
-import org.springframework.core.io.*;
-import org.springframework.http.*;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
 
 @Controller
-@SessionAttributes("user")
 public class WebController {
 
-    private final String UPLOAD_DIR = "uploads";
-    private Map<String, String> users = new HashMap<>();
+    private final Path uploadDir = Paths.get("uploads");
+    private final Map<String, String> users = new HashMap<>();
 
     public WebController() throws IOException {
-        Files.createDirectories(Paths.get(UPLOAD_DIR));
-    }
-
-    @ModelAttribute("user")
-    public String user() {
-        return null;
-    }
-
-    // ================= LOGIN PAGE =================
-    @GetMapping("/login")
-    public String loginPage() {
-        return "login";
-    }
-
-    // ================= LOGIN =================
-    @PostMapping("/login")
-    public String login(@RequestParam String username,
-                        @RequestParam String password,
-                        Model model) {
-
-        if(users.containsKey(username) && users.get(username).equals(password)) {
-            model.addAttribute("user", username);
-            return "redirect:/";
+        if (!Files.exists(uploadDir)) {
+            Files.createDirectories(uploadDir);
         }
+        users.put("admin", "admin");
+    }
 
+    @GetMapping("/")
+    public String home(HttpSession session) {
+        if (session.getAttribute("user") != null) return "redirect:/files";
+        return "redirect:/login";
+    }
+
+    @GetMapping("/login")
+    public String login(HttpSession session) {
+        if (session.getAttribute("user") != null) return "redirect:/files";
         return "login";
     }
 
-    // ================= SIGN UP =================
+    @PostMapping("/login")
+    public String doLogin(@RequestParam String username,
+                          @RequestParam String password,
+                          HttpSession session) {
+
+        if (users.containsKey(username) && users.get(username).equals(password)) {
+            session.setAttribute("user", username);
+            return "redirect:/files";
+        }
+        return "redirect:/login";
+    }
+
     @PostMapping("/signup")
     public String signup(@RequestParam String username,
                          @RequestParam String password) {
-
-        if(!users.containsKey(username)) {
-            users.put(username, password);
-        }
-
-        return "login";
+        users.put(username, password);
+        return "redirect:/login";
     }
 
-    // ================= HOME =================
-    @GetMapping("/")
-    public String home(Model model, @ModelAttribute("user") String user) throws IOException {
-        if(user == null) return "redirect:/login";
+    @GetMapping("/logout")
+    public String logout(HttpSession session) {
+        session.invalidate();
+        return "redirect:/login";
+    }
 
-        List<String> files = new ArrayList<>();
-        DirectoryStream<Path> stream = Files.newDirectoryStream(Paths.get(UPLOAD_DIR));
-        for (Path path : stream) {
-            files.add(path.getFileName().toString());
-        }
+    @GetMapping("/files")
+    public String index(Model model, HttpSession session) throws IOException {
+
+        if (session.getAttribute("user") == null) return "redirect:/login";
+
+        List<String> files = Files.list(uploadDir)
+                .map(p -> p.getFileName().toString())
+                .toList();
 
         model.addAttribute("files", files);
         return "index";
     }
 
-    // ================= UPLOAD =================
+    // ✅ MULTI FILE UPLOAD
     @PostMapping("/upload")
-    public String upload(@RequestParam("file") MultipartFile file) throws IOException {
-        Path path = Paths.get(UPLOAD_DIR, file.getOriginalFilename());
-        Files.write(path, file.getBytes());
-        return "redirect:/";
+    public String upload(@RequestParam("files") MultipartFile[] files,
+                         HttpSession session) throws IOException {
+
+        if (session.getAttribute("user") == null) return "redirect:/login";
+
+        for (MultipartFile file : files) {
+            if (file.isEmpty()) continue;
+
+            String filename = file.getOriginalFilename().replaceAll("\\s+", "_");
+            Path filePath = uploadDir.resolve(filename);
+
+            Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
+        }
+
+        return "redirect:/files";
     }
 
-    // ================= DOWNLOAD =================
     @GetMapping("/download/{filename}")
-    public ResponseEntity<Resource> download(@PathVariable String filename) throws IOException {
-        Path path = Paths.get(UPLOAD_DIR).resolve(filename);
-        Resource resource = new UrlResource(path.toUri());
+    public ResponseEntity<Resource> download(@PathVariable String filename,
+                                             HttpSession session) throws IOException {
+
+        if (session.getAttribute("user") == null)
+            return ResponseEntity.status(403).build();
+
+        Path filePath = uploadDir.resolve(filename);
+        Resource resource = new UrlResource(filePath.toUri());
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
-                .header(HttpHeaders.CONTENT_TYPE, Files.probeContentType(path))
                 .body(resource);
     }
 
-    // ================= DELETE =================
     @GetMapping("/delete/{filename}")
-    public String delete(@PathVariable String filename) throws IOException {
-        Files.deleteIfExists(Paths.get(UPLOAD_DIR).resolve(filename));
-        return "redirect:/";
+    public String delete(@PathVariable String filename,
+                         HttpSession session) throws IOException {
+
+        if (session.getAttribute("user") == null) return "redirect:/login";
+
+        Files.deleteIfExists(uploadDir.resolve(filename));
+        return "redirect:/files";
+    }
+
+    @PostMapping("/rename")
+    public String renameFile(@RequestParam String oldName,
+                             @RequestParam String newName,
+                             HttpSession session) throws IOException {
+
+        if (session.getAttribute("user") == null) return "redirect:/login";
+
+        String extension = "";
+        int dot = oldName.lastIndexOf(".");
+        if (dot != -1) extension = oldName.substring(dot);
+
+        String finalName = newName.replaceAll("\\s+", "_") + extension;
+
+        Path source = uploadDir.resolve(oldName);
+        Path target = uploadDir.resolve(finalName);
+
+        Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+
+        return "redirect:/files";
     }
 }
